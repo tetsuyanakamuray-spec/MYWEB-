@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>近くの公園を探す</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🌳 近くの公園を探す</h1>
+      <p class="subtitle">地域名を入力すると、近くの公園を表示します</p>
+    </header>
+
+    <div class="search-box">
+      <input
+        type="text"
+        id="location-input"
+        placeholder="例：新宿区、渋谷、大阪市北区..."
+        autocomplete="off"
+      />
+      <button id="search-btn">検索</button>
+    </div>
+
+    <div id="error-msg" class="error-msg hidden"></div>
+
+    <div id="results-section" class="hidden">
+      <div id="map"></div>
+      <div id="park-list">
+        <h2 id="results-title"></h2>
+        <ul id="parks-ul"></ul>
+      </div>
+    </div>
+
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <p>公園を検索中...</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
