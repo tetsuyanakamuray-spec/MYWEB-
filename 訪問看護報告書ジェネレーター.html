@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>訪問看護報告書ジェネレーター</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --secondary: #64748b;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08);
+    --shadow-lg: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Meiryo', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
+
+  /* ===== Layout ===== */
+  .app-header { background: var(--primary); color: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-lg); }
+  .app-header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.05em; }
+  .app-header .subtitle { font-size: 12px; opacity: 0.8; margin-top: 2px; }
+  .app-body { max-width: 1200px; margin: 0 auto; padding: 24px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 900px) { .app-body { grid-template-columns: 1fr; } }
+
+  /* ===== Cards ===== */
+  .card { background: var(--card); border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  .card-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .card-header h2 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .card-header .badge { background: var(--primary); color: #fff; border-radius: 20px; padding: 2px 10px; font-size: 11px; font-weight: 600; }
+  .card-body { padding: 20px; }
+
+  /* ===== Form Elements ===== */
+  .form-row { display: grid; gap: 12px; margin-bottom: 12px; }
+  .form-row.cols-2 { grid-template-columns: 1fr 1fr; }
+  .form-row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-row.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .form-group input, .form-group select, .form-group textarea {
+    padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 6px;
+    font-size: 14px; font-family: inherit; color: var(--text); background: #fff;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+  }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-section-title { font-size: 13px; font-weight: 700; color: var(--primary); margin: 16px 0 8px; padding-left: 8px; border-left: 3px solid var(--primary); }
+
+  /* ===== Record Entry ===== */
+  .record-list { display: flex; flex-direction: column; gap: 10px; }
+  .record-item { background: #f8fafc; border: 1.5px solid var(--border); border-radius: 8px; padding: 14px; position: relative; }
+  .record-item:hover { border-color: #93c5fd; }
+  .record-item .record-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .record-item .record-num { background: var(--primary); color: #fff; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .record-item .record-date-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .record-item .btn-remove { margin-left: auto; background: none; border: 1.5px solid #fca5a5; color: var(--danger); border-radius: 5px; padding: 3px 8px; cursor: pointer; font-size: 11px; transition: all 0.15s; }
+  .record-item .btn-remove:hover { background: var(--danger); color: #fff; }
+  .vitals-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 8px; }
+  .vital-field { display: flex; flex-direction: column; gap: 3px; }
+  .vital-field label { font-size: 10px; font-weight: 600; color: var(--text-muted); }
+  .vital-field input { padding: 5px 8px; border: 1.5px solid var(--border); border-radius: 5px; font-size: 13px; width: 100%; }
+  .vital-field input:focus { outline: none; border-color: var(--primary); }
+  .content-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .content-field { display: flex; flex-direction: column; gap: 3px; }
+  .content-field label { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .content-field textarea { padding: 5px 8px; border: 1.5px solid var(--border); border-radius: 5px; font-size: 12px; font-family: inherit; resize: vertical; min-height: 60px; width: 100%; }
+  .content-field textarea:focus { outline: none; border-color: var(--primary); }
+
+  /* ===== Buttons ===== */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 7px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: none; font-family: inherit; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+  .btn-secondary { background: #f1f5f9; color: var(--text); border: 1.5px solid var(--border); }
+  .btn-secondary:hover { background: #e2e8f0; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { background: #15803d; transform: translateY(-1px); }
+  .btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+  .btn-outline:hover { background: var(--primary); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ===== Report Preview ===== */
+  .report-preview { grid-column: 1 / -1; }
+  .report-wrapper { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 0; overflow: hidden; }
+  .report-toolbar { padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .report-toolbar .title { font-size: 13px; font-weight: 600; color: var(--text-muted); flex: 1; }
+  .report-content { padding: 40px; }
+
+  /* ===== Report Document Styles ===== */
+  .report-doc { font-family: 'MS Mincho', 'Hiragino Mincho ProN', serif; font-size: 10.5pt; line-height: 1.7; color: #000; max-width: 210mm; margin: 0 auto; }
+  .report-doc h3.doc-title { text-align: center; font-size: 16pt; font-weight: 700; margin-bottom: 20px; letter-spacing: 0.15em; border-bottom: 2px solid #000; padding-bottom: 8px; }
+  .report-doc .doc-meta { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 10pt; }
+  .report-doc .meta-right { text-align: right; }
+  .doc-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  .doc-table th, .doc-table td { border: 1px solid #333; padding: 5px 8px; font-size: 10pt; vertical-align: top; }
+  .doc-table th { background: #e8e8e8; font-weight: 700; white-space: nowrap; width: 22%; }
+  .doc-section-header { background: #d0d0d0 !important; text-align: center; font-weight: 700; font-size: 10pt; }
+  .vitals-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  .vitals-table th, .vitals-table td { border: 1px solid #333; padding: 4px 6px; font-size: 9.5pt; text-align: center; }
+  .vitals-table th { background: #e8e8e8; font-weight: 700; }
+  .vitals-table td:first-child { text-align: left; }
+  .doc-sign { margin-top: 20px; display: flex; justify-content: flex-end; gap: 60px; }
+  .doc-sign .sign-block { text-align: center; font-size: 10pt; }
+  .doc-sign .sign-line { border-bottom: 1px solid #000; width: 140px; height: 50px; margin-bottom: 4px; }
+  .report-placeholder { text-align: center; padding: 60px 20px; color: var(--text-muted); font-size: 15px; }
+  .report-placeholder .icon { font-size: 48px; display: block; margin-bottom: 12px; opacity: 0.3; }
+
+  /* ===== Checkbox Group ===== */
+  .checkbox-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checkbox-item { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
+  .checkbox-item input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; }
+
+  /* ===== Print ===== */
+  @media print {
+    body { background: #fff; }
+    .app-header, .input-panel, .report-toolbar, .btn-group { display: none !important; }
+    .app-body { display: block; padding: 0; max-width: none; }
+    .report-preview { display: block; }
+    .report-wrapper { border: none; }
+    .report-content { padding: 10mm 15mm; }
+    .card { box-shadow: none; border: none; }
+    .report-placeholder { display: none; }
+  }
+
+  /* ===== Tabs ===== */
+  .tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 16px; gap: 0; }
+  .tab { padding: 8px 18px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab:hover { color: var(--primary); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ===== Notice ===== */
+  .notice { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #1e40af; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <h1>訪問看護報告書ジェネレーター</h1>
+    <div class="subtitle">訪問看護記録から報告書を自動生成します</div>
+  </div>
+</div>
+
+<div class="app-body">
+
+  <!-- ===== 入力パネル ===== -->
+  <div class="input-panel" style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+
+    <!-- 基本情報 -->
+    <div class="card">
+      <div class="card-header">
+        <h2>基本情報</h2>
+        <span class="badge">STEP 1</span>
+      </div>
+      <div class="card-body">
+        <div class="notice">利用者と事業所の基本情報を入力してください。</div>
+
+        <div class="form-section-title">利用者情報</div>
+        <div class="form-row cols-2">
+          <div class="form-group"><label>利用者氏名</label><input type="text" id="patientName" placeholder="例：山田 花子"></div>
+          <div class="form-group"><label>生年月日</label><input type="date" id="patientDob"></div>
+        </div>
+        <div class="form-row cols-3">
+          <div class="form-group">
+            <label>要介護度</label>
+            <select id="careLevel">
+              <option value="">選択</option>
+              <option>要支援1</option><option>要支援2</option>
+              <option>要介護1</option><option>要介護2</option><option>要介護3</option>
+              <option>要介護4</option><option>要介護5</option>
+              <option>医療保険</option>
+            </select>
+          </div>
+          <div class="form-group"><label>性別</label>
+            <select id="patientGender">
+              <option value="">選択</option>
+              <option>男性</option><option>女性</option>
+            </select>
+          </div>
+          <div class="form-group"><label>主傷病名</label><input type="text" id="diagnosis" placeholder="例：脳梗塞後遺症"></div>
+        </div>
+
+        <div class="form-section-title">主治医・医療機関</div>
+        <div class="form-row cols-2">
+          <div class="form-group"><label>主治医氏名</label><input type="text" id="doctorName" placeholder="例：佐藤 一郎 先生"></div>
+          <div class="form-group"><label>医療機関名</label><input type="text" id="hospitalName" placeholder="例：〇〇病院"></div>
+        </div>
+
+        <div class="form-section-title">訪問看護事業所</div>
+        <div class="form-row cols-2">
+          <div class="form-group"><label>事業所名</label><input type="text" id="stationName" placeholder="例：〇〇訪問看護ステーション"></div>
+          <div class="form-group"><label>管理者氏名</label><input type="text" id="managerName" placeholder="例：田中 看護師"></div>
+        </div>
+
+        <div class="form-section-title">報告期間</div>
+        <div class="form-row cols-2">
+          <div class="form-group"><label>報告開始日</label><input type="date" id="reportStart"></div>
+          <div class="form-group"><label>報告終了日</label><input type="date" id="reportEnd"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 看護サマリ -->
+    <div class="card">
+      <div class="card-header">
+        <h2>看護サマリ情報</h2>
+        <span class="badge">STEP 2</span>
+      </div>
+      <div class="card-body">
+        <div class="notice">報告書に記載する看護目標・内容・状態評価を入力してください。</div>
+
+        <div class="form-section-title">病状・看護の状況</div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>現在の状態・経過</label>
+          <textarea id="currentCondition" placeholder="例：脳梗塞後遺症による左半身麻痺があり、ADLはほぼ全介助の状態。今月は血圧のコントロールが不安定で、主治医に報告し投薬調整を行った。"></textarea>
+        </div>
+
+        <div class="form-section-title">看護・リハビリの目標</div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>短期目標</label>
+          <textarea id="shortTermGoal" placeholder="例：血圧の安定化と褥瘡の悪化防止" style="min-height:60px;"></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>長期目標</label>
+          <textarea id="longTermGoal" placeholder="例：在宅での生活継続と家族の介護負担軽減" style="min-height:60px;"></textarea>
+        </div>
+
+        <div class="form-section-title">実施した看護内容</div>
+        <div class="checkbox-group" id="nursingContents" style="margin-bottom:12px;">
+          <label class="checkbox-item"><input type="checkbox" value="バイタルサイン測定">バイタルサイン測定</label>
+          <label class="checkbox-item"><input type="checkbox" value="清拭・入浴介助">清拭・入浴介助</label>
+          <label class="checkbox-item"><input type="checkbox" value="褥瘡処置">褥瘡処置</label>
+          <label class="checkbox-item"><input type="checkbox" value="創傷処置">創傷処置</label>
+          <label class="checkbox-item"><input type="checkbox" value="口腔ケア">口腔ケア</label>
+          <label class="checkbox-item"><input type="checkbox" value="排泄ケア">排泄ケア</label>
+          <label class="checkbox-item"><input type="checkbox" value="服薬管理">服薬管理</label>
+          <label class="checkbox-item"><input type="checkbox" value="栄養管理">栄養管理</label>
+          <label class="checkbox-item"><input type="checkbox" value="呼吸管理">呼吸管理</label>
+          <label class="checkbox-item"><input type="checkbox" value="カテーテル管理">カテーテル管理</label>
+          <label class="checkbox-item"><input type="checkbox" value="点滴管理">点滴管理</label>
+          <label class="checkbox-item"><input type="checkbox" value="リハビリ">リハビリ</label>
+          <label class="checkbox-item"><input type="checkbox" value="家族指導">家族指導</label>
+          <label class="checkbox-item"><input type="checkbox" value="精神的支援">精神的支援</label>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label>その他の看護内容</label>
+          <input type="text" id="nursingOther" placeholder="例：医師への報告・連絡調整">
+        </div>
+
+        <div class="form-section-title">家族等への指導内容</div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <textarea id="familyGuidance" placeholder="例：褥瘡予防のための体位変換方法について指導。服薬管理の重要性について説明。" style="min-height:60px;"></textarea>
+        </div>
+
+        <div class="form-section-title">特記すべき事項</div>
+        <div class="form-group">
+          <textarea id="specialNotes" placeholder="例：今月より新たに褥瘡（仙骨部・直径2cm）が発生。主治医に報告し処置方法の指示を受けた。次月も継続的な観察と処置が必要。"></textarea>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== 訪問記録入力 ===== -->
+  <div class="card" style="grid-column: 1 / -1;">
+    <div class="card-header">
+      <h2>訪問看護記録（日別）</h2>
+      <span class="badge">STEP 3</span>
+      <div style="margin-left:auto;">
+        <button class="btn btn-outline btn-sm" onclick="addRecord()">＋ 訪問記録を追加</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="notice">訪問日ごとの記録を入力してください。追加した記録は報告書のバイタルサイン一覧表に反映されます。</div>
+      <div class="record-list" id="recordList"></div>
+    </div>
+  </div>
+
+  <!-- ===== 生成ボタン ===== -->
+  <div style="grid-column: 1 / -1; text-align:center; padding: 8px 0;">
+    <button class="btn btn-primary" style="font-size:16px; padding:14px 48px; gap:10px;" onclick="generateReport()">
+      <span>📄</span> 訪問看護報告書を生成する
+    </button>
+  </div>
+
+  <!-- ===== 報告書プレビュー ===== -->
+  <div class="card report-preview">
+    <div class="card-header">
+      <h2>生成された報告書</h2>
+      <div style="margin-left:auto;" class="btn-group">
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ 印刷 / PDF保存</button>
+        <button class="btn btn-success btn-sm" onclick="copyReport()">📋 テキストコピー</button>
+      </div>
+    </div>
+    <div class="report-wrapper">
+      <div class="report-content" id="reportOutput">
+        <div class="report-placeholder">
+          <span class="icon">📋</span>
+          「訪問看護報告書を生成する」ボタンを押すと、<br>ここに報告書が表示されます。
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end app-body -->
+
+<script>
+// ===== 訪問記録の追加 =====
+let recordCount = 0;
+
+function addRecord(data = {}) {
+  recordCount++;
+  const idx = recordCount;
+  const div = document.createElement('div');
+  div.className = 'record-item';
+  div.id = `record-${idx}`;
+  div.innerHTML = `
+    <div class="record-header">
+      <div class="record-num">${idx}</div>
+      <div class="record-date-label">
+        <input type="date" id="date-${idx}" value="${data.date || ''}" style="border:1.5px solid #cbd5e1; border-radius:5px; padding:3px 8px; font-size:13px; font-family:inherit;">
+        &nbsp;
+        <select id="staff-${idx}" style="border:1.5px solid #cbd5e1; border-radius:5px; padding:3px 8px; font-size:12px; font-family:inherit;">
+          <option value="看護師">看護師</option>
+          <option value="准看護師">准看護師</option>
+          <option value="理学療法士">理学療法士</option>
+          <option value="作業療法士">作業療法士</option>
+          <option value="言語聴覚士">言語聴覚士</option>
+        </select>
+      </div>
+      <button class="btn-remove" onclick="removeRecord(${idx})">✕ 削除</button>
+    </div>
+    <div class="vitals-grid">
+      <div class="vital-field"><label>血圧 (mmHg)</label><input type="text" id="bp-${idx}" value="${data.bp || ''}" placeholder="120/80"></div>
+      <div class="vital-field"><label>脈拍 (回/分)</label><input type="number" id="pulse-${idx}" value="${data.pulse || ''}" placeholder="72"></div>
+      <div class="vital-field"><label>体温 (℃)</label><input type="number" id="temp-${idx}" step="0.1" value="${data.temp || ''}" placeholder="36.5"></div>
+      <div class="vital-field"><label>SpO₂ (%)</label><input type="number" id="spo2-${idx}" value="${data.spo2 || ''}" placeholder="97"></div>
+      <div class="vital-field"><label>呼吸数 (回/分)</label><input type="number" id="resp-${idx}" value="${data.resp || ''}" placeholder="16"></div>
+    </div>
+    <div class="content-grid">
+      <div class="content-field"><label>実施内容</label><textarea id="content-${idx}" placeholder="例：バイタル測定、清拭実施、褥瘡観察・処置を行った。">${data.content || ''}</textarea></div>
+      <div class="content-field"><label>特記事項・申し送り</label><textarea id="notes-${idx}" placeholder="例：収縮期血圧が150mmHgと高値であり主治医へ報告した。">${data.notes || ''}</textarea></div>
+    </div>
+  `;
+  document.getElementById('recordList').appendChild(div);
+}
+
+function removeRecord(idx) {
+  const el = document.getElementById(`record-${idx}`);
+  if (el) el.remove();
+}
+
+// ===== 初期レコード =====
+addRecord();
+addRecord();
+addRecord();
+
+// ===== 報告書生成 =====
+function generateReport() {
+  const patientName  = v('patientName')  || '　　　　　';
+  const patientDob   = fmtDate(v('patientDob'));
+  const careLevel    = v('careLevel')    || '　　';
+  const gender       = v('patientGender')|| '　　';
+  const diagnosis    = v('diagnosis')    || '　　　　　';
+  const doctorName   = v('doctorName')   || '　　　　　';
+  const hospitalName = v('hospitalName') || '　　　　　';
+  const stationName  = v('stationName')  || '　　　　　';
+  const managerName  = v('managerName')  || '　　　　　';
+  const reportStart  = fmtDate(v('reportStart'));
+  const reportEnd    = fmtDate(v('reportEnd'));
+  const currentCondition = v('currentCondition') || '特記なし';
+  const shortTermGoal    = v('shortTermGoal')    || '　';
+  const longTermGoal     = v('longTermGoal')     || '　';
+  const familyGuidance   = v('familyGuidance')   || '特記なし';
+  const specialNotes     = v('specialNotes')     || '特記なし';
+  const nursingOther     = v('nursingOther');
+
+  // 看護内容チェックボックス
+  const checkedItems = [...document.querySelectorAll('#nursingContents input:checked')].map(cb => cb.value);
+  if (nursingOther) checkedItems.push(nursingOther);
+  const nursingContentsText = checkedItems.length ? checkedItems.join('、') : '特記なし';
+
+  // 訪問記録収集
+  const records = collectRecords();
+  const totalVisits = records.length;
+
+  // 今日の日付
+  const today = new Date();
+  const reportDate = `${today.getFullYear()}年${today.getMonth()+1}月${today.getDate()}日`;
+
+  // バイタルサイン表
+  const vitalsRows = records.map((r, i) => `
+    <tr>
+      <td>${r.date}</td>
+      <td>${r.staff}</td>
+      <td>${r.bp}</td>
+      <td>${r.pulse}</td>
+      <td>${r.temp}</td>
+      <td>${r.spo2}</td>
+      <td>${r.resp}</td>
+      <td style="text-align:left; font-size:9pt;">${r.content}</td>
+      <td style="text-align:left; font-size:9pt;">${r.notes}</td>
+    </tr>
+  `).join('');
+
+  // 訪問回数サマリ
+  const visitDates = records.map(r => r.date).filter(Boolean).join('、');
+
+  const html = `
+<div class="report-doc">
+  <div class="doc-meta">
+    <div></div>
+    <div class="meta-right">作成日：${reportDate}</div>
+  </div>
+  <h3 class="doc-title">訪問看護報告書</h3>
+
+  <table class="doc-table">
+    <tr>
+      <th>利用者氏名</th>
+      <td><strong>${patientName}</strong> 様（${gender}）</td>
+      <th>生年月日</th>
+      <td>${patientDob}</td>
+    </tr>
+    <tr>
+      <th>要介護度等</th>
+      <td>${careLevel}</td>
+      <th>主傷病名</th>
+      <td>${diagnosis}</td>
+    </tr>
+    <tr>
+      <th>主治医</th>
+      <td>${doctorName}</td>
+      <th>医療機関名</th>
+      <td>${hospitalName}</td>
+    </tr>
+    <tr>
+      <th>報告期間</th>
+      <td colspan="3">${reportStart} 〜 ${reportEnd}（訪問回数：${totalVisits}回）</td>
+    </tr>
+    <tr>
+      <th>訪問看護<br>ステーション</th>
+      <td>${stationName}</td>
+      <th>管理者名</th>
+      <td>${managerName}</td>
+    </tr>
+  </table>
+
+  <table class="doc-table">
+    <tr><td colspan="2" class="doc-section-header">病状・看護の状況</td></tr>
+    <tr><th>現在の状態・経過</th><td style="white-space:pre-wrap;">${esc(currentCondition)}</td></tr>
+  </table>
+
+  <table class="doc-table">
+    <tr><td colspan="2" class="doc-section-header">看護・リハビリテーションの目標</td></tr>
+    <tr><th>短期目標</th><td>${esc(shortTermGoal)}</td></tr>
+    <tr><th>長期目標</th><td>${esc(longTermGoal)}</td></tr>
+  </table>
+
+  <table class="doc-table">
+    <tr><td colspan="2" class="doc-section-header">看護・リハビリテーションの内容</td></tr>
+    <tr><th>実施した看護内容</th><td>${esc(nursingContentsText)}</td></tr>
+    <tr><th>家族等への指導</th><td style="white-space:pre-wrap;">${esc(familyGuidance)}</td></tr>
+    <tr><th>特記すべき事項</th><td style="white-space:pre-wrap;">${esc(specialNotes)}</td></tr>
+  </table>
+
+  ${totalVisits > 0 ? `
+  <div style="font-size:11pt; font-weight:700; margin:12px 0 6px; padding:4px 8px; background:#e8e8e8; border:1px solid #333;">訪問日・バイタルサイン一覧</div>
+  <table class="vitals-table">
+    <thead>
+      <tr>
+        <th>訪問日</th>
+        <th>担当者</th>
+        <th>血圧<br>(mmHg)</th>
+        <th>脈拍<br>(回/分)</th>
+        <th>体温<br>(℃)</th>
+        <th>SpO₂<br>(%)</th>
+        <th>呼吸数<br>(回/分)</th>
+        <th>実施内容</th>
+        <th>特記事項</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${vitalsRows}
+    </tbody>
+  </table>
+  ` : ''}
+
+  <div class="doc-sign">
+    <div class="sign-block">
+      <div class="sign-line"></div>
+      <div>訪問看護師 署名</div>
+    </div>
+    <div class="sign-block">
+      <div class="sign-line"></div>
+      <div>管理者 確認印</div>
+    </div>
+  </div>
+</div>
+  `;
+
+  document.getElementById('reportOutput').innerHTML = html;
+  document.getElementById('reportOutput').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ===== ユーティリティ =====
+function v(id) { return (document.getElementById(id)?.value || '').trim(); }
+
+function esc(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function fmtDate(str) {
+  if (!str) return '　　　　年　月　日';
+  const d = new Date(str);
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+function collectRecords() {
+  const items = document.querySelectorAll('.record-item');
+  const records = [];
+  items.forEach(item => {
+    const id = item.id.split('-')[1];
+    const date = document.getElementById(`date-${id}`)?.value;
+    const fmted = date ? fmtDate(date) : '';
+    if (!fmted) return;
+    records.push({
+      date:    fmted,
+      staff:   document.getElementById(`staff-${id}`)?.value || '',
+      bp:      document.getElementById(`bp-${id}`)?.value    || '',
+      pulse:   document.getElementById(`pulse-${id}`)?.value || '',
+      temp:    document.getElementById(`temp-${id}`)?.value  || '',
+      spo2:    document.getElementById(`spo2-${id}`)?.value  || '',
+      resp:    document.getElementById(`resp-${id}`)?.value  || '',
+      content: esc(document.getElementById(`content-${id}`)?.value || ''),
+      notes:   esc(document.getElementById(`notes-${id}`)?.value   || ''),
+    });
+  });
+  records.sort((a, b) => a.date.localeCompare(b.date));
+  return records;
+}
+
+function copyReport() {
+  const el = document.getElementById('reportOutput');
+  const text = el.innerText;
+  if (!text || el.querySelector('.report-placeholder')) {
+    alert('先に報告書を生成してください。');
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    alert('クリップボードにコピーしました。');
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    alert('クリップボードにコピーしました。');
+  });
+}
+
+// ===== 今月の日付をデフォルト設定 =====
+(function setDefaultDates() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const firstDay = new Date(y, m, 1);
+  const lastDay  = new Date(y, m+1, 0);
+  const pad = n => String(n).padStart(2, '0');
+  document.getElementById('reportStart').value = `${y}-${pad(m+1)}-01`;
+  document.getElementById('reportEnd').value   = `${y}-${pad(m+1)}-${pad(lastDay.getDate())}`;
+})();
+</script>
+</body>
+</html>
